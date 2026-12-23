@@ -1,0 +1,377 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  --bg-top: #07172c;
+  --bg-bottom: #0d2747;
+  --board-top: #1b7ce3;
+  --board-mid: #105cb8;
+  --board-bot: #0a448f;
+  --board-edge: rgba(145, 210, 255, 0.45);
+  --label-color: #ecf6ff;
+  --focus-ring: #ffd447;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: radial-gradient(circle at 30% 20%, #10315a 0%, var(--bg-top) 60%, #051121 100%);
+  color: var(--label-color);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.app {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  width: 100dvw;
+  height: 100vh;
+  height: 100dvh;
+  padding-top: max(8px, env(safe-area-inset-top));
+  padding-right: max(10px, env(safe-area-inset-right));
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  padding-left: max(10px, env(safe-area-inset-left));
+  gap: clamp(8px, 1.5vmin, 16px);
+}
+
+.board-stage {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
+/*
+ * Exact square-cell sizing across all resolutions:
+ * Width units  = 0.58 (row labels) + 11 (cols) + 11 * 0.11 (gaps) + 2 * 0.35 (padding) = 13.49
+ * Height units = 0.58 (col labels) +  9 (rows) +  9 * 0.11 (gaps) + 2 * 0.35 (padding) = 11.27
+ */
+.board {
+  --cell: min(
+    calc((100vw - 108px) / 13.5),
+    calc((100vh - 28px) / 11.3)
+  );
+  --header: calc(var(--cell) * 0.58);
+  --gap: calc(var(--cell) * 0.11);
+  --pad: calc(var(--cell) * 0.35);
+
+  display: grid;
+  grid-template-columns: var(--header) repeat(11, var(--cell));
+  grid-template-rows: var(--header) repeat(9, var(--cell));
+  gap: var(--gap);
+  padding: var(--pad);
+
+  background: linear-gradient(155deg, var(--board-top) 0%, var(--board-mid) 52%, var(--board-bot) 100%);
+  border: 2px solid var(--board-edge);
+  border-radius: clamp(10px, calc(var(--cell) * 0.32), 22px);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.28),
+    inset 0 -4px 8px rgba(3, 24, 58, 0.55),
+    0 14px 36px rgba(0, 0, 0, 0.55);
+}
+
+@supports (width: 1cqw) {
+  .board {
+    --cell: min(
+      calc((100cqw - 8px) / 13.5),
+      calc((100cqh - 8px) / 11.3)
+    );
+  }
+}
+
+.corner {
+  display: grid;
+  place-items: center;
+}
+
+.axis-label {
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: clamp(10px, calc(var(--cell) * 0.44), 28px);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: rgba(238, 247, 255, 0.96);
+  text-shadow: 0 1px 2px rgba(4, 24, 58, 0.72);
+  pointer-events: none;
+}
+
+.cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--cell);
+  height: var(--cell);
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: max(4px, calc(var(--cell) * 0.18));
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: manipulation;
+  transition: transform 90ms ease, background 120ms ease, box-shadow 120ms ease;
+}
+
+.cell::after {
+  content: "";
+  display: block;
+  border-radius: 50%;
+  pointer-events: none;
+  transition: transform 110ms ease, background 120ms ease, box-shadow 120ms ease;
+}
+
+/* State 0: Blue (Default / Empty) */
+.cell[data-state="0"] {
+  background: linear-gradient(145deg, #166cd0 0%, #0d50a4 100%);
+  box-shadow:
+    inset 0 2px 4px rgba(3, 25, 62, 0.58),
+    inset 0 -1px 2px rgba(138, 205, 255, 0.28),
+    0 1px 0 rgba(168, 219, 255, 0.22);
+}
+
+.cell[data-state="0"]::after {
+  width: 34%;
+  height: 34%;
+  background: radial-gradient(circle at 60% 60%, #08306a 0%, #05214d 100%);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.65),
+    0 1px 0 rgba(140, 204, 255, 0.3);
+}
+
+/* State 1: White (Miss) */
+.cell[data-state="1"] {
+  background: linear-gradient(145deg, #ffffff 0%, #e4ecf5 100%);
+  box-shadow:
+    inset 0 2px 2px rgba(255, 255, 255, 0.95),
+    inset 0 -2px 3px rgba(140, 162, 188, 0.45),
+    0 2px 5px rgba(2, 19, 48, 0.45);
+}
+
+.cell[data-state="1"]::after {
+  width: 44%;
+  height: 44%;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #dce6f1 68%, #c1cfe0 100%);
+  box-shadow:
+    0 1px 2px rgba(15, 38, 70, 0.28),
+    inset 0 1px 1px #ffffff;
+}
+
+/* State 2: Red (Hit) */
+.cell[data-state="2"] {
+  background: linear-gradient(145deg, #ff3d47 0%, #d81322 100%);
+  box-shadow:
+    inset 0 2px 2px rgba(255, 190, 194, 0.52),
+    inset 0 -2px 4px rgba(105, 4, 14, 0.55),
+    0 2px 6px rgba(2, 19, 48, 0.52);
+}
+
+.cell[data-state="2"]::after {
+  width: 44%;
+  height: 44%;
+  background: radial-gradient(circle at 35% 30%, #ff858c 0%, #eb1b2b 58%, #9e0814 100%);
+  box-shadow:
+    0 1px 3px rgba(60, 0, 8, 0.45),
+    inset 0 1px 1px rgba(255, 224, 226, 0.55);
+}
+
+.cell:active {
+  transform: scale(0.91);
+}
+
+.cell:focus-visible,
+.reset-btn:focus-visible,
+.dialog-btn:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Controls Rail */
+.controls {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.reset-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 60px;
+  min-height: 60px;
+  padding: 10px 12px;
+  border: 1.5px solid rgba(145, 206, 255, 0.38);
+  border-radius: 14px;
+  background: linear-gradient(165deg, rgba(25, 86, 162, 0.85) 0%, rgba(12, 47, 96, 0.92) 100%);
+  color: #f0f7ff;
+  font: 700 12px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.2),
+    0 6px 16px rgba(0, 0, 0, 0.35);
+  transition: transform 90ms ease, opacity 140ms ease, background 140ms ease;
+}
+
+.reset-icon {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+}
+
+.reset-btn:hover:not(:disabled) {
+  background: linear-gradient(165deg, rgba(35, 104, 189, 0.92) 0%, rgba(17, 60, 120, 0.96) 100%);
+}
+
+.reset-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.reset-btn:disabled {
+  opacity: 0.36;
+  cursor: default;
+  box-shadow: none;
+}
+
+/* Portrait Orientation Fallback */
+@media (orientation: portrait) {
+  .app {
+    flex-direction: column;
+  }
+
+  @supports not (width: 1cqw) {
+    .board {
+      --cell: min(
+        calc((100vw - 28px) / 13.5),
+        calc((100vh - 104px) / 11.3)
+      );
+    }
+  }
+
+  .reset-btn {
+    flex-direction: row;
+    min-width: 120px;
+    min-height: 44px;
+    padding: 10px 20px;
+    gap: 8px;
+    font-size: 13px;
+  }
+
+  .reset-icon {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* Confirmation Modal (<dialog>) */
+.confirm-dialog {
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: #f0f7ff;
+  max-width: min(340px, calc(100vw - 32px));
+  width: 100%;
+  overflow: visible;
+}
+
+.confirm-dialog::backdrop {
+  background: rgba(3, 12, 26, 0.72);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.dialog-card {
+  padding: 20px 22px 18px;
+  border-radius: 18px;
+  background: linear-gradient(165deg, #13396b 0%, #0b2345 100%);
+  border: 1.5px solid rgba(145, 206, 255, 0.36);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
+}
+
+.dialog-title {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.dialog-desc {
+  margin: 0 0 18px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: rgba(224, 240, 255, 0.85);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.dialog-btn {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 11px;
+  border: 1.5px solid transparent;
+  font: 700 14px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  cursor: pointer;
+  transition: transform 90ms ease, filter 120ms ease;
+}
+
+.dialog-btn:active {
+  transform: scale(0.96);
+}
+
+.dialog-btn-cancel {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f0f7ff;
+}
+
+.dialog-btn-confirm {
+  background: linear-gradient(145deg, #ff3d47 0%, #d41422 100%);
+  border-color: rgba(255, 180, 184, 0.45);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(212, 20, 34, 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cell,
+  .cell::after,
+  .reset-btn,
+  .dialog-btn {
+    transition: none;
+  }
+
+  .cell:active,
+  .reset-btn:active:not(:disabled),
+  .dialog-btn:active {
+    transform: none;
+  }
+}

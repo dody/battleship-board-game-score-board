@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Boats — Target Grid</title>
+  <meta name="description" content="Offline 9x11 Battleship target grid for two-player tabletop play.">
+  <meta name="theme-color" content="#081b33">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Boats">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <main class="app">
+    <section class="board-stage" aria-label="Target grid">
+      <div id="board" class="board" role="region" aria-label="9 by 11 target board"></div>
+    </section>
+
+    <aside class="controls" aria-label="Board controls">
+      <button id="reset-btn" class="reset-btn" type="button" aria-label="Reset board" disabled>
+        <svg class="reset-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4C7.58 4 4.01 7.58 4.01 12S7.58 20 12 20c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" fill="currentColor"/>
+        </svg>
+        <span class="reset-label">Reset</span>
+      </button>
+    </aside>
+  </main>
+
+  <dialog id="reset-dialog" class="confirm-dialog" aria-labelledby="reset-dialog-title" aria-describedby="reset-dialog-desc">
+    <form method="dialog" class="dialog-card">
+      <h2 id="reset-dialog-title" class="dialog-title">Reset board?</h2>
+      <p id="reset-dialog-desc" class="dialog-desc">Clear all hits and misses to start a new game.</p>
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="dialog-btn dialog-btn-cancel" autofocus>Cancel</button>
+        <button type="submit" value="confirm" class="dialog-btn dialog-btn-confirm">Reset</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
