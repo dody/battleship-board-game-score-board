@@ -5,13 +5,10 @@
 }
 
 :root {
-  --bg-top: #07172c;
-  --bg-bottom: #0d2747;
-  --board-top: #1b7ce3;
-  --board-mid: #105cb8;
-  --board-bot: #0a448f;
-  --board-edge: rgba(145, 210, 255, 0.45);
+  --bg: #07172c;
+  --board-bg: #105cb8;
   --label-color: #ecf6ff;
+  --accent-gold: #ffd447;
   --focus-ring: #ffd447;
 }
 
@@ -23,7 +20,7 @@ body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
-  background: radial-gradient(circle at 30% 20%, #10315a 0%, var(--bg-top) 60%, #051121 100%);
+  background-color: var(--bg);
   color: var(--label-color);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   -webkit-user-select: none;
@@ -42,11 +39,12 @@ body {
   width: 100dvw;
   height: 100vh;
   height: 100dvh;
-  padding-top: max(8px, env(safe-area-inset-top));
-  padding-right: max(10px, env(safe-area-inset-right));
-  padding-bottom: max(8px, env(safe-area-inset-bottom));
-  padding-left: max(10px, env(safe-area-inset-left));
-  gap: clamp(8px, 1.5vmin, 16px);
+  /* Landscape: keep notch/Dynamic Island side insets, omit 21px iPhone bottom bar inset to maximize cell height */
+  padding-top: 2px;
+  padding-bottom: 2px;
+  padding-left: max(4px, env(safe-area-inset-left));
+  padding-right: max(6px, env(safe-area-inset-right));
+  gap: clamp(6px, 1.2vmin, 12px);
 }
 
 .board-stage {
@@ -61,39 +59,34 @@ body {
 }
 
 /*
- * Exact square-cell sizing across all resolutions:
- * Width units  = 0.58 (row labels) + 11 (cols) + 11 * 0.11 (gaps) + 2 * 0.35 (padding) = 13.49
- * Height units = 0.58 (col labels) +  9 (rows) +  9 * 0.11 (gaps) + 2 * 0.35 (padding) = 11.27
+ * Maximized flush edge-to-edge square-cell sizing:
+ * Width units  = 0.48 (row labels) + 11 (cols) + 11 * 0.08 (gaps) = 12.36 (+ 4px padding)
+ * Height units = 0.48 (col labels) +  9 (rows) +  9 * 0.08 (gaps) = 10.20 (+ 4px padding)
  */
 .board {
   --cell: min(
-    calc((100vw - 108px) / 13.5),
-    calc((100vh - 28px) / 11.3)
+    calc((100vw - 98px) / 12.37),
+    calc((100vh - 8px) / 10.21)
   );
-  --header: calc(var(--cell) * 0.58);
-  --gap: calc(var(--cell) * 0.11);
-  --pad: calc(var(--cell) * 0.35);
+  --header: calc(var(--cell) * 0.48);
+  --gap: calc(var(--cell) * 0.08);
 
   display: grid;
   grid-template-columns: var(--header) repeat(11, var(--cell));
   grid-template-rows: var(--header) repeat(9, var(--cell));
   gap: var(--gap);
-  padding: var(--pad);
+  padding: 2px;
 
-  background: linear-gradient(155deg, var(--board-top) 0%, var(--board-mid) 52%, var(--board-bot) 100%);
-  border: 2px solid var(--board-edge);
-  border-radius: clamp(10px, calc(var(--cell) * 0.32), 22px);
-  box-shadow:
-    inset 0 2px 3px rgba(255, 255, 255, 0.28),
-    inset 0 -4px 8px rgba(3, 24, 58, 0.55),
-    0 14px 36px rgba(0, 0, 0, 0.55);
+  background-color: var(--board-bg);
+  border: 0;
+  border-radius: 6px;
 }
 
 @supports (width: 1cqw) {
   .board {
     --cell: min(
-      calc((100cqw - 8px) / 13.5),
-      calc((100cqh - 8px) / 11.3)
+      calc((100cqw - 5px) / 12.37),
+      calc((100cqh - 5px) / 10.21)
     );
   }
 }
@@ -107,14 +100,17 @@ body {
   display: grid;
   place-items: center;
   font-weight: 800;
-  font-size: clamp(10px, calc(var(--cell) * 0.44), 28px);
+  font-size: clamp(11px, calc(var(--cell) * 0.39), 28px);
   line-height: 1;
   letter-spacing: 0.02em;
-  color: rgba(238, 247, 255, 0.96);
-  text-shadow: 0 1px 2px rgba(4, 24, 58, 0.72);
+  color: var(--label-color);
   pointer-events: none;
 }
 
+/*
+ * Fast-paint tactile cells: crisp solid colors + zero-blur 3D bevel borders
+ * and layout/style/paint containment so tapping a cell repaints only that single square.
+ */
 .cell {
   position: relative;
   display: grid;
@@ -124,164 +120,266 @@ body {
   aspect-ratio: 1 / 1;
   padding: 0;
   margin: 0;
-  border: 0;
+  border-style: solid;
+  border-width: 1.5px;
   border-radius: max(4px, calc(var(--cell) * 0.18));
   cursor: pointer;
   appearance: none;
   -webkit-appearance: none;
   touch-action: manipulation;
-  transition: transform 90ms ease, background 120ms ease, box-shadow 120ms ease;
+  contain: layout style paint;
 }
 
 .cell::after {
   content: "";
   display: block;
   border-radius: 50%;
+  border-style: solid;
+  border-width: 1px;
   pointer-events: none;
-  transition: transform 110ms ease, background 120ms ease, box-shadow 120ms ease;
 }
 
-/* State 0: Blue (Default / Empty) */
+/* State 0: Blue (Default / Empty) — recessed socket bevel */
 .cell[data-state="0"] {
-  background: linear-gradient(145deg, #166cd0 0%, #0d50a4 100%);
-  box-shadow:
-    inset 0 2px 4px rgba(3, 25, 62, 0.58),
-    inset 0 -1px 2px rgba(138, 205, 255, 0.28),
-    0 1px 0 rgba(168, 219, 255, 0.22);
+  background-color: #1260bf;
+  border-color: #08397a #2a83ea #2a83ea #08397a;
 }
 
 .cell[data-state="0"]::after {
   width: 34%;
   height: 34%;
-  background: radial-gradient(circle at 60% 60%, #08306a 0%, #05214d 100%);
-  box-shadow:
-    inset 0 1px 2px rgba(0, 0, 0, 0.65),
-    0 1px 0 rgba(140, 204, 255, 0.3);
+  background-color: #06275a;
+  border-color: #031536 #2478db #2478db #031536;
 }
 
-/* State 1: White (Miss) */
+/* State 1: White (Miss) — raised crisp white tile + peg cap */
 .cell[data-state="1"] {
-  background: linear-gradient(145deg, #ffffff 0%, #e4ecf5 100%);
-  box-shadow:
-    inset 0 2px 2px rgba(255, 255, 255, 0.95),
-    inset 0 -2px 3px rgba(140, 162, 188, 0.45),
-    0 2px 5px rgba(2, 19, 48, 0.45);
+  background-color: #f4f8fc;
+  border-color: #ffffff #b7c8db #a5bad1 #ffffff;
 }
 
 .cell[data-state="1"]::after {
   width: 44%;
   height: 44%;
-  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #dce6f1 68%, #c1cfe0 100%);
-  box-shadow:
-    0 1px 2px rgba(15, 38, 70, 0.28),
-    inset 0 1px 1px #ffffff;
+  background-color: #e2ecf5;
+  border-color: #ffffff #b5c5d8 #a3b8ce #ffffff;
 }
 
-/* State 2: Red (Hit) */
+/* State 2: Red (Hit) — raised vivid red tile + glossy peg cap */
 .cell[data-state="2"] {
-  background: linear-gradient(145deg, #ff3d47 0%, #d81322 100%);
-  box-shadow:
-    inset 0 2px 2px rgba(255, 190, 194, 0.52),
-    inset 0 -2px 4px rgba(105, 4, 14, 0.55),
-    0 2px 6px rgba(2, 19, 48, 0.52);
+  background-color: #e61c2a;
+  border-color: #ff7d85 #a30a15 #8c0610 #ff6b74;
 }
 
 .cell[data-state="2"]::after {
   width: 44%;
   height: 44%;
-  background: radial-gradient(circle at 35% 30%, #ff858c 0%, #eb1b2b 58%, #9e0814 100%);
-  box-shadow:
-    0 1px 3px rgba(60, 0, 8, 0.45),
-    inset 0 1px 1px rgba(255, 224, 226, 0.55);
+  background-color: #ff3b47;
+  border-color: #ffa1a7 #b00b17 #990712 #ff8c93;
 }
 
-.cell:active {
-  transform: scale(0.91);
+/* Subtle editable cue on unlocked White/Red cells during the 10s edit window */
+.cell[data-locked="false"]:not([data-state="0"])::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: max(2px, calc(var(--cell) * 0.1));
+  pointer-events: none;
+}
+
+.cell[data-locked="false"][data-state="1"]::before {
+  border: 1.5px dashed rgba(14, 58, 120, 0.55);
+}
+
+.cell[data-locked="false"][data-state="2"]::before {
+  border: 1.5px dashed rgba(255, 240, 175, 0.88);
+}
+
+/* Minimal persistent border on last-changed cell (kept inside border-box so paint containment never clips it) */
+.cell[data-last-changed="true"] {
+  border-width: 2px;
+  border-color: var(--accent-gold);
+}
+
+.cell[data-locked="false"]:active {
+  transform: scale(0.93);
+}
+
+.cell[data-locked="true"] {
+  cursor: default;
+}
+
+@keyframes cell-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  55% { transform: translateX(3px); }
+  80% { transform: translateX(-2px); }
+}
+
+.cell.shake {
+  animation: cell-shake 220ms ease-in-out;
 }
 
 .cell:focus-visible,
-.reset-btn:focus-visible,
+.ctrl-btn:focus-visible,
 .dialog-btn:focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
-/* Controls Rail */
+/* Fixed-width Controls Rail so switching Lock/Unlock NEVER shifts the board */
 .controls {
-  flex: 0 0 auto;
+  flex: 0 0 78px;
+  width: 78px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 10px;
 }
 
-.reset-btn {
+.ctrl-btn {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  min-width: 60px;
-  min-height: 60px;
-  padding: 10px 12px;
-  border: 1.5px solid rgba(145, 206, 255, 0.38);
+  gap: 4px;
+  width: 78px;
+  height: 68px;
+  padding: 6px 6px 8px;
+  border: 1.5px solid rgba(145, 206, 255, 0.42);
   border-radius: 14px;
-  background: linear-gradient(165deg, rgba(25, 86, 162, 0.85) 0%, rgba(12, 47, 96, 0.92) 100%);
+  background-color: #134485;
   color: #f0f7ff;
-  font: 700 12px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 700 11px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   cursor: pointer;
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.2),
-    0 6px 16px rgba(0, 0, 0, 0.35);
-  transition: transform 90ms ease, opacity 140ms ease, background 140ms ease;
 }
 
-.reset-icon {
-  width: 22px;
-  height: 22px;
+.ctrl-icon {
+  width: 20px;
+  height: 20px;
   flex: 0 0 auto;
 }
 
-.reset-btn:hover:not(:disabled) {
-  background: linear-gradient(165deg, rgba(35, 104, 189, 0.92) 0%, rgba(17, 60, 120, 0.96) 100%);
+.ctrl-btn:hover:not(:disabled) {
+  background-color: #1a54a1;
 }
 
-.reset-btn:active:not(:disabled) {
+.ctrl-btn:active:not(:disabled) {
   transform: scale(0.94);
 }
 
-.reset-btn:disabled {
+.ctrl-btn:disabled {
   opacity: 0.36;
   cursor: default;
-  box-shadow: none;
+}
+
+/* Lock / Unlock Toggle + Pure-CSS GPU 10s Countdown Bar */
+.lock-btn[data-mode="unlock"] .icon-unlocked,
+.lock-btn[data-mode="lock"] .icon-locked {
+  display: none;
+}
+
+.lock-countdown {
+  display: none;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-gold);
+  letter-spacing: 0.02em;
+}
+
+.lock-btn[data-mode="lock"]:not(:disabled) {
+  border-color: rgba(255, 212, 71, 0.8);
+  background-color: #19519c;
+}
+
+.lock-btn[data-mode="lock"]:not(:disabled) .lock-countdown {
+  display: block;
+}
+
+.timer-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background-color: rgba(255, 255, 255, 0.16);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.lock-btn[data-mode="lock"]:not(:disabled) .timer-track {
+  opacity: 1;
+}
+
+@keyframes timer-drain {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+.timer-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: var(--accent-gold);
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
+}
+
+.timer-bar.running {
+  animation: timer-drain 10s linear forwards;
+}
+
+@keyframes unlock-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}
+
+.lock-btn.pulse-hint {
+  border-color: var(--accent-gold);
+  animation: unlock-pulse 360ms ease-out;
 }
 
 /* Portrait Orientation Fallback */
 @media (orientation: portrait) {
   .app {
     flex-direction: column;
+    padding-top: max(4px, env(safe-area-inset-top));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
   }
 
   @supports not (width: 1cqw) {
     .board {
       --cell: min(
-        calc((100vw - 28px) / 13.5),
-        calc((100vh - 104px) / 11.3)
+        calc((100vw - 16px) / 12.37),
+        calc((100vh - 80px) / 10.21)
       );
     }
   }
 
-  .reset-btn {
+  .controls {
+    flex: 0 0 auto;
+    width: auto;
     flex-direction: row;
-    min-width: 120px;
-    min-height: 44px;
-    padding: 10px 20px;
-    gap: 8px;
-    font-size: 13px;
+    gap: 10px;
   }
 
-  .reset-icon {
+  .ctrl-btn {
+    flex-direction: row;
+    width: 132px;
+    height: 44px;
+    padding: 0 12px;
+    gap: 7px;
+    font-size: 12px;
+  }
+
+  .ctrl-icon {
     width: 18px;
     height: 18px;
   }
@@ -300,17 +398,14 @@ body {
 }
 
 .confirm-dialog::backdrop {
-  background: rgba(3, 12, 26, 0.72);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgba(3, 12, 26, 0.78);
 }
 
 .dialog-card {
   padding: 20px 22px 18px;
   border-radius: 18px;
-  background: linear-gradient(165deg, #13396b 0%, #0b2345 100%);
-  border: 1.5px solid rgba(145, 206, 255, 0.36);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
+  background-color: #0e2c57;
+  border: 1.5px solid rgba(145, 206, 255, 0.38);
 }
 
 .dialog-title {
@@ -341,7 +436,6 @@ body {
   border: 1.5px solid transparent;
   font: 700 14px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   cursor: pointer;
-  transition: transform 90ms ease, filter 120ms ease;
 }
 
 .dialog-btn:active {
@@ -349,29 +443,26 @@ body {
 }
 
 .dialog-btn-cancel {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.24);
   color: #f0f7ff;
 }
 
 .dialog-btn-confirm {
-  background: linear-gradient(145deg, #ff3d47 0%, #d41422 100%);
+  background-color: #dd1826;
   border-color: rgba(255, 180, 184, 0.45);
   color: #ffffff;
-  box-shadow: 0 4px 12px rgba(212, 20, 34, 0.4);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cell,
-  .cell::after,
-  .reset-btn,
-  .dialog-btn {
-    transition: none;
-  }
-
   .cell:active,
-  .reset-btn:active:not(:disabled),
+  .ctrl-btn:active:not(:disabled),
   .dialog-btn:active {
     transform: none;
+  }
+
+  .cell.shake,
+  .lock-btn.pulse-hint {
+    animation: none;
   }
 }

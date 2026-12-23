@@ -1,13 +1,15 @@
 # Boats — 9×11 Target Grid
 
-A lightweight, offline-ready single-page web app (PWA) for marking hits and misses on a **9×11** (`1`–`9` × `A`–`K`) target grid while playing physical Boats / Battleship on two phones or tablets.
+A lightweight, offline-ready single-page web app (PWA) for marking hits and misses on a **9×11** (`1`–`9` bottom-to-top × `A`–`K`) target grid while playing physical Boats / Battleship on two phones or tablets.
 
 ## How It Works
 
-- Tap any square cell to cycle: **Blue (empty)** → **White (miss)** → **Red (hit)** → **Blue**.
-- Progress auto-saves locally on each device (`localStorage`).
-- Tap **Reset** to clear the board after confirming.
-- Optimized for landscape on any phone or tablet resolution with strictly square cells (and still playable in portrait).
+- **Tap to mark**: Tap any unlocked square to cycle **Blue (empty)** → **White (miss)** → **Red (hit)** → **Blue**.
+- **Kid-proof 10-second auto-lock**: Changing a cell starts/resets a 10-second countdown shown on the **Lock** button. When the timer finishes (or if you tap **Lock**), all white and red cells lock while empty blue cells stay playable.
+- **Unlock to fix mistakes**: Tap **Unlock** next to Reset to unlock all cells for 10 seconds (timer resets on every edit).
+- **Last-changed hint**: The most recently changed cell keeps a subtle gold highlight border even after locking.
+- **Auto-save & Reset**: Progress saves automatically in `localStorage` (restoring marked cells as locked on reload). Tap **Reset** to clear the board after confirming.
+- **Maximized square cells**: Flush edge-to-edge layout gives every square cell maximum size in phone/tablet landscape (and adapts cleanly in portrait).
 
 ## Running Locally Over Wi-Fi
 
