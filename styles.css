@@ -5,11 +5,12 @@
 }
 
 :root {
-  --bg: #07172c;
-  --board-bg: #105cb8;
+  --bg-top: #07172c;
+  --bg-bottom: #0d2747;
+  --board-top: #1261bf;
+  --board-bot: #09428c;
   --label-color: #ecf6ff;
   --accent-gold: #ffd447;
-  --focus-ring: #ffd447;
 }
 
 html,
@@ -20,7 +21,7 @@ body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
-  background-color: var(--bg);
+  background: radial-gradient(circle at 30% 20%, #0f2f57 0%, var(--bg-top) 62%, #051121 100%);
   color: var(--label-color);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   -webkit-user-select: none;
@@ -39,7 +40,7 @@ body {
   width: 100dvw;
   height: 100vh;
   height: 100dvh;
-  /* Landscape: keep notch/Dynamic Island side insets, omit 21px iPhone bottom bar inset to maximize cell height */
+  /* Minimal 2px top/bottom in landscape (omit iPhone bottom home-indicator inset to maximize height) */
   padding-top: 2px;
   padding-bottom: 2px;
   padding-left: max(4px, env(safe-area-inset-left));
@@ -59,25 +60,24 @@ body {
 }
 
 /*
- * Maximized flush edge-to-edge square-cell sizing:
- * Width units  = 0.48 (row labels) + 11 (cols) + 11 * 0.08 (gaps) = 12.36 (+ 4px padding)
- * Height units = 0.48 (col labels) +  9 (rows) +  9 * 0.08 (gaps) = 10.20 (+ 4px padding)
+ * Maximized flush edge-to-edge 11x9 square-cell sizing (no header row/col):
+ * Width units  = 11 (cols) + 10 * 0.06 (gaps) = 11.60 (+ 4px padding)
+ * Height units =  9 (rows) +  8 * 0.06 (gaps) =  9.48 (+ 4px padding)
  */
 .board {
   --cell: min(
-    calc((100vw - 98px) / 12.37),
-    calc((100vh - 8px) / 10.21)
+    calc((100vw - 102px) / 11.62),
+    calc((100vh - 9px) / 9.5)
   );
-  --header: calc(var(--cell) * 0.48);
-  --gap: calc(var(--cell) * 0.08);
+  --gap: calc(var(--cell) * 0.06);
 
   display: grid;
-  grid-template-columns: var(--header) repeat(11, var(--cell));
-  grid-template-rows: var(--header) repeat(9, var(--cell));
+  grid-template-columns: repeat(11, var(--cell));
+  grid-template-rows: repeat(9, var(--cell));
   gap: var(--gap);
   padding: 2px;
 
-  background-color: var(--board-bg);
+  background: linear-gradient(160deg, var(--board-top) 0%, var(--board-bot) 100%);
   border: 0;
   border-radius: 6px;
 }
@@ -85,32 +85,12 @@ body {
 @supports (width: 1cqw) {
   .board {
     --cell: min(
-      calc((100cqw - 5px) / 12.37),
-      calc((100cqh - 5px) / 10.21)
+      calc((100cqw - 5px) / 11.62),
+      calc((100cqh - 5px) / 9.5)
     );
   }
 }
 
-.corner {
-  display: grid;
-  place-items: center;
-}
-
-.axis-label {
-  display: grid;
-  place-items: center;
-  font-weight: 800;
-  font-size: clamp(11px, calc(var(--cell) * 0.39), 28px);
-  line-height: 1;
-  letter-spacing: 0.02em;
-  color: var(--label-color);
-  pointer-events: none;
-}
-
-/*
- * Fast-paint tactile cells: crisp solid colors + zero-blur 3D bevel borders
- * and layout/style/paint containment so tapping a cell repaints only that single square.
- */
 .cell {
   position: relative;
   display: grid;
@@ -120,117 +100,111 @@ body {
   aspect-ratio: 1 / 1;
   padding: 0;
   margin: 0;
+  border-width: 2px;
   border-style: solid;
-  border-width: 1.5px;
-  border-radius: max(4px, calc(var(--cell) * 0.18));
+  border-radius: max(4px, calc(var(--cell) * 0.16));
+  font-family: inherit;
+  font-weight: 800;
+  font-size: clamp(11px, calc(var(--cell) * 0.36), 28px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.02em;
   cursor: pointer;
   appearance: none;
   -webkit-appearance: none;
   touch-action: manipulation;
   contain: layout style paint;
+  transition: transform 70ms ease;
 }
 
-.cell::after {
-  content: "";
-  display: block;
-  border-radius: 50%;
-  border-style: solid;
-  border-width: 1px;
-  pointer-events: none;
-}
-
-/* State 0: Blue (Default / Empty) — recessed socket bevel */
-.cell[data-state="0"] {
-  background-color: #1260bf;
-  border-color: #08397a #2a83ea #2a83ea #08397a;
-}
-
-.cell[data-state="0"]::after {
-  width: 34%;
-  height: 34%;
-  background-color: #06275a;
-  border-color: #031536 #2478db #2478db #031536;
-}
-
-/* State 1: White (Miss) — raised crisp white tile + peg cap */
-.cell[data-state="1"] {
-  background-color: #f4f8fc;
-  border-color: #ffffff #b7c8db #a5bad1 #ffffff;
-}
-
-.cell[data-state="1"]::after {
-  width: 44%;
-  height: 44%;
-  background-color: #e2ecf5;
-  border-color: #ffffff #b5c5d8 #a3b8ce #ffffff;
-}
-
-/* State 2: Red (Hit) — raised vivid red tile + glossy peg cap */
-.cell[data-state="2"] {
-  background-color: #e61c2a;
-  border-color: #ff7d85 #a30a15 #8c0610 #ff6b74;
-}
-
-.cell[data-state="2"]::after {
-  width: 44%;
-  height: 44%;
-  background-color: #ff3b47;
-  border-color: #ffa1a7 #b00b17 #990712 #ff8c93;
-}
-
-/* Subtle editable cue on unlocked White/Red cells during the 10s edit window */
+/* Editable (unlocked) cue on non-blue cells during the 10-second edit window */
 .cell[data-locked="false"]:not([data-state="0"])::before {
   content: "";
   position: absolute;
   inset: 2px;
   border-radius: max(2px, calc(var(--cell) * 0.1));
+  border: 1.5px dashed transparent;
   pointer-events: none;
 }
 
 .cell[data-locked="false"][data-state="1"]::before {
-  border: 1.5px dashed rgba(14, 58, 120, 0.55);
+  border-color: rgba(11, 41, 80, 0.56);
 }
 
 .cell[data-locked="false"][data-state="2"]::before {
-  border: 1.5px dashed rgba(255, 240, 175, 0.88);
+  border-color: rgba(255, 240, 178, 0.88);
 }
 
-/* Minimal persistent border on last-changed cell (kept inside border-box so paint containment never clips it) */
+/* State 0: Blue (Default / Empty) — crisp zero-blur tactile bevel */
+.cell[data-state="0"] {
+  background: linear-gradient(150deg, #176fd6 0%, #0d4fa3 100%);
+  border-top-color: #3a92f0;
+  border-left-color: #2c82e2;
+  border-right-color: #083878;
+  border-bottom-color: #062c63;
+  color: #f0f8ff;
+  text-shadow: 0 1px 1px rgba(3, 21, 56, 0.72);
+}
+
+/* State 1: White (Miss) — high-contrast dark navy text */
+.cell[data-state="1"] {
+  background: linear-gradient(150deg, #ffffff 0%, #e5edf6 100%);
+  border-top-color: #ffffff;
+  border-left-color: #f6f9fd;
+  border-right-color: #b5c6da;
+  border-bottom-color: #9cb1ca;
+  color: #0a2548;
+  text-shadow: none;
+}
+
+/* State 2: Red (Hit) — crisp bright white text on deep crimson */
+.cell[data-state="2"] {
+  background: linear-gradient(150deg, #e82330 0%, #be0e1b 100%);
+  border-top-color: #ff6670;
+  border-left-color: #f54c57;
+  border-right-color: #8f0812;
+  border-bottom-color: #78050d;
+  color: #ffffff;
+  text-shadow: 0 1px 1px rgba(68, 0, 8, 0.72);
+}
+
+/* Minimal persistent highlight border on the last-changed cell (zero paint-containment clipping) */
 .cell[data-last-changed="true"] {
-  border-width: 2px;
   border-color: var(--accent-gold);
-}
-
-.cell[data-locked="false"]:active {
-  transform: scale(0.93);
 }
 
 .cell[data-locked="true"] {
   cursor: default;
 }
 
-@keyframes cell-shake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-3px); }
-  55% { transform: translateX(3px); }
-  80% { transform: translateX(-2px); }
+.cell[data-locked="false"]:active {
+  transform: scale(0.92);
 }
 
+/* Shake feedback when tapping a locked cell */
 .cell.shake {
-  animation: cell-shake 220ms ease-in-out;
+  animation: cell-shake 240ms ease;
+}
+
+@keyframes cell-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-3px); }
+  45% { transform: translateX(3px); }
+  70% { transform: translateX(-2px); }
+  88% { transform: translateX(1px); }
 }
 
 .cell:focus-visible,
 .ctrl-btn:focus-visible,
 .dialog-btn:focus-visible {
-  outline: 3px solid var(--focus-ring);
+  outline: 3px solid var(--accent-gold);
   outline-offset: 2px;
+  z-index: 3;
 }
 
-/* Fixed-width Controls Rail so switching Lock/Unlock NEVER shifts the board */
+/* Controls Rail — fixed button dimensions for zero layout shift */
 .controls {
-  flex: 0 0 78px;
-  width: 78px;
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -249,24 +223,25 @@ body {
   width: 78px;
   height: 68px;
   padding: 6px 6px 8px;
-  border: 1.5px solid rgba(145, 206, 255, 0.42);
+  border: 1.5px solid rgba(145, 206, 255, 0.38);
   border-radius: 14px;
-  background-color: #134485;
+  background: linear-gradient(165deg, rgba(25, 86, 162, 0.88) 0%, rgba(12, 47, 96, 0.94) 100%);
   color: #f0f7ff;
   font: 700 11px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   cursor: pointer;
+  transition: transform 85ms ease, opacity 140ms ease, border-color 140ms ease;
 }
 
 .ctrl-icon {
-  width: 20px;
-  height: 20px;
+  width: 21px;
+  height: 21px;
   flex: 0 0 auto;
 }
 
 .ctrl-btn:hover:not(:disabled) {
-  background-color: #1a54a1;
+  background: linear-gradient(165deg, rgba(35, 104, 189, 0.94) 0%, rgba(17, 60, 120, 0.98) 100%);
 }
 
 .ctrl-btn:active:not(:disabled) {
@@ -274,32 +249,28 @@ body {
 }
 
 .ctrl-btn:disabled {
-  opacity: 0.36;
+  opacity: 0.35;
   cursor: default;
 }
 
-/* Lock / Unlock Toggle + Pure-CSS GPU 10s Countdown Bar */
+/* Lock / Unlock Toggle States */
 .lock-btn[data-mode="unlock"] .icon-unlocked,
 .lock-btn[data-mode="lock"] .icon-locked {
   display: none;
 }
 
-.lock-countdown {
-  display: none;
+.lock-btn[data-mode="lock"]:not(:disabled) {
+  border-color: rgba(255, 212, 71, 0.82);
+  background: linear-gradient(165deg, rgba(46, 102, 168, 0.95) 0%, rgba(19, 54, 104, 0.98) 100%);
+  gap: 2px;
+}
+
+.timer-readout {
   font-size: 11px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--accent-gold);
-  letter-spacing: 0.02em;
-}
-
-.lock-btn[data-mode="lock"]:not(:disabled) {
-  border-color: rgba(255, 212, 71, 0.8);
-  background-color: #19519c;
-}
-
-.lock-btn[data-mode="lock"]:not(:disabled) .lock-countdown {
-  display: block;
+  line-height: 1;
 }
 
 .timer-track {
@@ -308,7 +279,7 @@ body {
   right: 0;
   bottom: 0;
   height: 4px;
-  background-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 212, 71, 0.22);
   opacity: 0;
   pointer-events: none;
 }
@@ -317,16 +288,12 @@ body {
   opacity: 1;
 }
 
-@keyframes timer-drain {
-  from { transform: scaleX(1); }
-  to { transform: scaleX(0); }
-}
-
+/* Pure-CSS GPU transform animation for smooth 10-second countdown */
 .timer-bar {
   display: block;
   width: 100%;
   height: 100%;
-  background-color: var(--accent-gold);
+  background: var(--accent-gold);
   transform-origin: left center;
   transform: scaleX(0);
   will-change: transform;
@@ -336,36 +303,50 @@ body {
   animation: timer-drain 10s linear forwards;
 }
 
-@keyframes unlock-pulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.07); }
+@keyframes timer-drain {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
 }
 
+/* Pulse hint on Unlock button when user taps a locked cell */
 .lock-btn.pulse-hint {
-  border-color: var(--accent-gold);
-  animation: unlock-pulse 360ms ease-out;
+  animation: unlock-pulse 400ms ease;
+}
+
+@keyframes unlock-pulse {
+  0% {
+    transform: scale(1);
+    border-color: rgba(255, 212, 71, 0.95);
+  }
+  45% {
+    transform: scale(1.07);
+    border-color: rgba(255, 212, 71, 1);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 /* Portrait Orientation Fallback */
 @media (orientation: portrait) {
   .app {
     flex-direction: column;
-    padding-top: max(4px, env(safe-area-inset-top));
+    padding-top: max(6px, env(safe-area-inset-top));
     padding-bottom: max(10px, env(safe-area-inset-bottom));
+    padding-left: max(4px, env(safe-area-inset-left));
+    padding-right: max(4px, env(safe-area-inset-right));
   }
 
   @supports not (width: 1cqw) {
     .board {
       --cell: min(
-        calc((100vw - 16px) / 12.37),
-        calc((100vh - 80px) / 10.21)
+        calc((100vw - 14px) / 11.62),
+        calc((100vh - 84px) / 9.5)
       );
     }
   }
 
   .controls {
-    flex: 0 0 auto;
-    width: auto;
     flex-direction: row;
     gap: 10px;
   }
@@ -377,6 +358,10 @@ body {
     padding: 0 12px;
     gap: 7px;
     font-size: 12px;
+  }
+
+  .lock-btn[data-mode="lock"]:not(:disabled) {
+    gap: 6px;
   }
 
   .ctrl-icon {
@@ -398,14 +383,17 @@ body {
 }
 
 .confirm-dialog::backdrop {
-  background: rgba(3, 12, 26, 0.78);
+  background: rgba(3, 12, 26, 0.72);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
 .dialog-card {
   padding: 20px 22px 18px;
   border-radius: 18px;
-  background-color: #0e2c57;
-  border: 1.5px solid rgba(145, 206, 255, 0.38);
+  background: linear-gradient(165deg, #13396b 0%, #0b2345 100%);
+  border: 1.5px solid rgba(145, 206, 255, 0.36);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
 }
 
 .dialog-title {
@@ -436,6 +424,7 @@ body {
   border: 1.5px solid transparent;
   font: 700 14px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   cursor: pointer;
+  transition: transform 85ms ease;
 }
 
 .dialog-btn:active {
@@ -443,26 +432,32 @@ body {
 }
 
 .dialog-btn-cancel {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.22);
   color: #f0f7ff;
 }
 
 .dialog-btn-confirm {
-  background-color: #dd1826;
+  background: linear-gradient(145deg, #e82330 0%, #be0e1b 100%);
   border-color: rgba(255, 180, 184, 0.45);
   color: #ffffff;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cell:active,
-  .ctrl-btn:active:not(:disabled),
-  .dialog-btn:active {
-    transform: none;
+  .cell,
+  .ctrl-btn,
+  .dialog-btn {
+    transition: none;
   }
 
   .cell.shake,
   .lock-btn.pulse-hint {
     animation: none;
+  }
+
+  .cell[data-locked="false"]:active,
+  .ctrl-btn:active:not(:disabled),
+  .dialog-btn:active {
+    transform: none;
   }
 }

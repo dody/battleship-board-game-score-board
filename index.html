@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Boats — Target Grid</title>
   <meta name="description" content="Offline 9x11 Battleship target grid for two-player tabletop play.">
-  <meta name="theme-color" content="#07172c">
+  <meta name="theme-color" content="#081b33">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -24,16 +24,18 @@
     </section>
 
     <aside class="controls" aria-label="Board controls">
-      <button id="lock-btn" class="ctrl-btn lock-btn" type="button" data-mode="unlock" aria-label="Unlock marked cells" disabled>
+      <button id="lock-btn" class="ctrl-btn lock-btn" type="button" data-mode="unlock" aria-label="Unlock cells" disabled>
         <svg class="ctrl-icon icon-locked" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z" fill="currentColor"/>
+          <path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zM9 8V6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9z" fill="currentColor"/>
         </svg>
         <svg class="ctrl-icon icon-unlocked" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d="M12 17c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm6-9h-1V6c0-2.76-2.24-5-5-5-2.28 0-4.27 1.54-4.84 3.75-.14.54.18 1.08.72 1.22.53.14 1.08-.18 1.22-.72C9.44 3.93 10.63 3 12 3c1.65 0 3 1.35 3 3v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm0 12H6V10h12v10z" fill="currentColor"/>
+          <path d="M18 8h-1V6c0-2.76-2.24-5-5-5-2.28 0-4.27 1.54-4.84 3.75-.14.54.18 1.08.72 1.22.53.14 1.08-.18 1.22-.72C9.44 3.93 10.63 3 12 3c1.65 0 3 1.35 3 3v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z" fill="currentColor"/>
         </svg>
         <span id="lock-label" class="ctrl-label">Unlock</span>
-        <span id="lock-countdown" class="lock-countdown" aria-hidden="true"></span>
-        <span class="timer-track" aria-hidden="true"><span class="timer-bar"></span></span>
+        <span id="lock-timer" class="timer-readout" aria-live="off" hidden>10s</span>
+        <span class="timer-track" aria-hidden="true">
+          <span class="timer-bar"></span>
+        </span>
       </button>
 
       <button id="reset-btn" class="ctrl-btn reset-btn" type="button" aria-label="Reset board" disabled>

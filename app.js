@@ -6,21 +6,21 @@
   const TOTAL_CELLS = ROWS * COLS;
   const COL_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'];
   const STATE_LABELS = ['Empty', 'Miss', 'Hit'];
-  const STORAGE_KEY_V2 = 'boats-grid-v2';
-  const STORAGE_KEY_V1 = 'boats-grid-v1';
-  const LOCK_DURATION_MS = 10000;
+  const STORAGE_KEY = 'boats-grid-v2';
+  const LEGACY_STORAGE_KEY = 'boats-grid-v1';
+  const LOCK_DURATION_MS = 10_000;
 
   const boardEl = document.getElementById('board');
   const lockBtn = document.getElementById('lock-btn');
-  const lockLabelEl = document.getElementById('lock-label');
-  const lockCountdownEl = document.getElementById('lock-countdown');
+  const lockLabel = document.getElementById('lock-label');
+  const lockTimerEl = document.getElementById('lock-timer');
   const timerBarEl = lockBtn.querySelector('.timer-bar');
   const resetBtn = document.getElementById('reset-btn');
   const resetDialog = document.getElementById('reset-dialog');
 
   const initial = loadState();
   const gridState = initial.grid;
-  // Safe reload: all saved non-blue marks start locked; blue cells start unlocked
+  // Safe reload behavior: restore all non-blue marks as locked, blue cells as unlocked
   const lockedState = gridState.map((state) => state !== 0);
   let lastChangedIndex = initial.lastChanged;
 
@@ -28,16 +28,17 @@
   let timerDeadline = null;
   let timerIntervalId = null;
   let timerTimeoutId = null;
-  let saveTimeoutId = null;
-  let pulseTimeoutId = null;
+  let saveTimerId = null;
+  let saveDirty = false;
+  let ignoreNextClickUntil = 0;
   let wakeLock = null;
   let wakeLockWanted = false;
 
   function loadState() {
     try {
-      const savedV2 = localStorage.getItem(STORAGE_KEY_V2);
-      if (savedV2) {
-        const parsed = JSON.parse(savedV2);
+      const rawV2 = localStorage.getItem(STORAGE_KEY);
+      if (rawV2) {
+        const parsed = JSON.parse(rawV2);
         if (
           parsed &&
           typeof parsed.g === 'string' &&
@@ -55,17 +56,16 @@
         }
       }
 
-      const savedV1 = localStorage.getItem(STORAGE_KEY_V1);
-      if (savedV1 && savedV1.length === TOTAL_CELLS && /^[012]+$/.test(savedV1)) {
+      const rawV1 = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (rawV1 && rawV1.length === TOTAL_CELLS && /^[012]+$/.test(rawV1)) {
         return {
-          grid: Array.from(savedV1, (ch) => Number(ch)),
+          grid: Array.from(rawV1, (ch) => Number(ch)),
           lastChanged: null,
         };
       }
     } catch {
       // Ignore storage errors (e.g., restricted private mode)
     }
-
     return {
       grid: new Array(TOTAL_CELLS).fill(0),
       lastChanged: null,
@@ -73,36 +73,33 @@
   }
 
   function flushSave() {
-    if (saveTimeoutId !== null) {
-      clearTimeout(saveTimeoutId);
-      saveTimeoutId = null;
+    if (saveTimerId !== null) {
+      clearTimeout(saveTimerId);
+      saveTimerId = null;
     }
+    if (!saveDirty) {
+      return;
+    }
+    saveDirty = false;
     try {
       localStorage.setItem(
-        STORAGE_KEY_V2,
+        STORAGE_KEY,
         JSON.stringify({ g: gridState.join(''), l: lastChangedIndex })
       );
-      localStorage.removeItem(STORAGE_KEY_V1);
     } catch {
       // Ignore storage errors
     }
   }
 
-  // Defer flash storage write out of the tap frame so old Android devices paint immediately
   function scheduleSave() {
-    if (saveTimeoutId !== null) {
-      clearTimeout(saveTimeoutId);
+    saveDirty = true;
+    if (saveTimerId === null) {
+      saveTimerId = setTimeout(flushSave, 60);
     }
-    saveTimeoutId = setTimeout(flushSave, 120);
   }
 
   function hasAnyMarks() {
-    for (let i = 0; i < TOTAL_CELLS; i += 1) {
-      if (gridState[i] !== 0) {
-        return true;
-      }
-    }
-    return false;
+    return gridState.some((state) => state !== 0);
   }
 
   function hasUnlockedMarks() {
@@ -114,60 +111,59 @@
     return false;
   }
 
-  function syncCellElement(index) {
+  function applyCellDOM(index) {
     const btn = cellButtons[index];
-    if (!btn) {
-      return;
-    }
     const state = gridState[index];
     const locked = lockedState[index];
-    const isLast = lastChangedIndex === index;
     const coord = btn.dataset.coord;
-
     btn.dataset.state = String(state);
     btn.dataset.locked = locked ? 'true' : 'false';
-    if (isLast) {
-      btn.dataset.lastChanged = 'true';
-    } else if (btn.dataset.lastChanged) {
-      delete btn.dataset.lastChanged;
-    }
+    btn.dataset.lastChanged = index === lastChangedIndex ? 'true' : 'false';
 
-    let statusText = STATE_LABELS[state];
+    let label = `${coord}: ${STATE_LABELS[state]}`;
     if (state !== 0) {
-      statusText += locked ? ', locked' : ', editable';
+      label += locked ? ', locked' : ', editable';
     }
-    btn.setAttribute('aria-label', `${coord}: ${statusText}`);
+    btn.setAttribute('aria-label', label);
   }
 
-  function updateControls() {
-    const anyMarks = hasAnyMarks();
-    const unlockedMarks = hasUnlockedMarks();
+  function setLastChanged(newIndex) {
+    const prev = lastChangedIndex;
+    lastChangedIndex = newIndex;
+    if (prev !== null && prev !== newIndex && cellButtons[prev]) {
+      applyCellDOM(prev);
+    }
+    if (newIndex !== null && cellButtons[newIndex]) {
+      applyCellDOM(newIndex);
+    }
+  }
 
-    resetBtn.disabled = !anyMarks;
+  function vibrate(pattern) {
+    if (
+      typeof navigator.vibrate === 'function' &&
+      (!navigator.userActivation || navigator.userActivation.hasBeenActive)
+    ) {
+      try {
+        navigator.vibrate(pattern);
+      } catch {
+        // Ignore unsupported vibration calls
+      }
+    }
+  }
 
-    if (!anyMarks) {
-      lockBtn.disabled = true;
-      lockBtn.dataset.mode = 'unlock';
-      lockLabelEl.textContent = 'Unlock';
-      lockCountdownEl.textContent = '';
-      lockBtn.setAttribute('aria-label', 'Unlock marked cells');
+  function triggerShake(el) {
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+  }
+
+  function triggerUnlockPulse() {
+    if (lockBtn.disabled || lockBtn.dataset.mode !== 'unlock') {
       return;
     }
-
-    lockBtn.disabled = false;
-    if (unlockedMarks || timerDeadline !== null) {
-      lockBtn.dataset.mode = 'lock';
-      lockLabelEl.textContent = 'Lock';
-      const remainingMs = timerDeadline ? Math.max(0, timerDeadline - Date.now()) : 0;
-      const secs = Math.max(1, Math.ceil(remainingMs / 1000));
-      lockCountdownEl.textContent = `${secs}s`;
-      lockBtn.setAttribute('aria-label', `Lock marked cells now (${secs} seconds remaining)`);
-    } else {
-      lockBtn.dataset.mode = 'unlock';
-      lockLabelEl.textContent = 'Unlock';
-      lockCountdownEl.textContent = '';
-      lockBtn.setAttribute('aria-label', 'Unlock all marked cells for 10 seconds');
-    }
+    lockBtn.classList.remove('pulse-hint');
+    void lockBtn.offsetWidth;
+    lockBtn.classList.add('pulse-hint');
   }
 
   function stopTimer() {
@@ -181,7 +177,7 @@
       timerTimeoutId = null;
     }
     timerBarEl.classList.remove('running');
-    lockCountdownEl.textContent = '';
+    lockTimerEl.hidden = true;
   }
 
   function updateCountdownText() {
@@ -190,15 +186,57 @@
     }
     const remainingMs = timerDeadline - Date.now();
     if (remainingMs <= 0) {
-      lockAllNonDefault(false);
+      lockAllNonDefault();
       return;
     }
     const secs = Math.max(1, Math.ceil(remainingMs / 1000));
-    const secsText = `${secs}s`;
-    if (lockCountdownEl.textContent !== secsText) {
-      lockCountdownEl.textContent = secsText;
-      lockBtn.setAttribute('aria-label', `Lock marked cells now (${secs} seconds remaining)`);
+    const text = `${secs}s`;
+    if (lockTimerEl.textContent !== text) {
+      lockTimerEl.textContent = text;
+      lockBtn.setAttribute('aria-label', `Lock marked cells now (${text} left)`);
     }
+  }
+
+  function updateControls() {
+    const anyMarks = hasAnyMarks();
+    resetBtn.disabled = !anyMarks;
+
+    if (!anyMarks) {
+      lockBtn.disabled = true;
+      lockBtn.dataset.mode = 'unlock';
+      lockLabel.textContent = 'Unlock';
+      lockBtn.setAttribute('aria-label', 'Unlock cells');
+      lockTimerEl.hidden = true;
+      return;
+    }
+
+    lockBtn.disabled = false;
+    if (timerDeadline !== null) {
+      const remainingMs = Math.max(0, timerDeadline - Date.now());
+      const secs = Math.max(1, Math.ceil(remainingMs / 1000));
+      lockBtn.dataset.mode = 'lock';
+      lockLabel.textContent = 'Lock';
+      lockTimerEl.textContent = `${secs}s`;
+      lockTimerEl.hidden = false;
+      lockBtn.setAttribute('aria-label', `Lock marked cells now (${secs}s left)`);
+    } else {
+      lockBtn.dataset.mode = 'unlock';
+      lockLabel.textContent = 'Unlock';
+      lockTimerEl.hidden = true;
+      lockBtn.setAttribute('aria-label', 'Unlock all cells for 10 seconds');
+    }
+  }
+
+  function lockAllNonDefault() {
+    stopTimer();
+    for (let i = 0; i < TOTAL_CELLS; i += 1) {
+      const shouldLock = gridState[i] !== 0;
+      if (lockedState[i] !== shouldLock) {
+        lockedState[i] = shouldLock;
+        applyCellDOM(i);
+      }
+    }
+    updateControls();
   }
 
   function startOrResetTimer() {
@@ -206,39 +244,24 @@
     timerDeadline = Date.now() + LOCK_DURATION_MS;
     updateControls();
 
-    // Restart pure-CSS GPU countdown bar (zero per-frame JS work)
+    // Restart pure-CSS GPU transform bar animation
     void timerBarEl.offsetWidth;
     timerBarEl.classList.add('running');
 
-    // Low-frequency 1Hz text tick (plus exact timeout for expiry)
+    // Low-frequency text tick + hard expiry timeout
     timerIntervalId = setInterval(updateCountdownText, 250);
     timerTimeoutId = setTimeout(() => {
       if (timerDeadline !== null && Date.now() >= timerDeadline) {
-        lockAllNonDefault(false);
+        lockAllNonDefault();
       }
     }, LOCK_DURATION_MS + 30);
-  }
-
-  function lockAllNonDefault(fromUserClick) {
-    stopTimer();
-    for (let i = 0; i < TOTAL_CELLS; i += 1) {
-      const shouldLock = gridState[i] !== 0;
-      if (lockedState[i] !== shouldLock) {
-        lockedState[i] = shouldLock;
-        syncCellElement(i);
-      }
-    }
-    updateControls();
-    if (fromUserClick) {
-      vibrate(15);
-    }
   }
 
   function unlockAllCells() {
     for (let i = 0; i < TOTAL_CELLS; i += 1) {
       if (lockedState[i]) {
         lockedState[i] = false;
-        syncCellElement(i);
+        applyCellDOM(i);
       }
     }
     if (hasAnyMarks()) {
@@ -246,40 +269,6 @@
     } else {
       stopTimer();
       updateControls();
-    }
-    vibrate(15);
-  }
-
-  function triggerLockedFeedback(btn) {
-    btn.classList.remove('shake');
-    void btn.offsetWidth;
-    btn.classList.add('shake');
-
-    lockBtn.classList.remove('pulse-hint');
-    void lockBtn.offsetWidth;
-    lockBtn.classList.add('pulse-hint');
-
-    if (pulseTimeoutId !== null) {
-      clearTimeout(pulseTimeoutId);
-    }
-    pulseTimeoutId = setTimeout(() => {
-      lockBtn.classList.remove('pulse-hint');
-      pulseTimeoutId = null;
-    }, 380);
-
-    vibrate([10, 40, 10]);
-  }
-
-  function vibrate(pattern) {
-    if (
-      typeof navigator.vibrate === 'function' &&
-      (!navigator.userActivation || navigator.userActivation.hasBeenActive)
-    ) {
-      try {
-        navigator.vibrate(pattern);
-      } catch {
-        // Ignore unsupported vibration calls
-      }
     }
   }
 
@@ -300,37 +289,17 @@
     }
   }
 
-  function ensureWakeLock() {
-    if (!wakeLockWanted) {
-      wakeLockWanted = true;
-      requestWakeLock();
-    }
+  function enableWakeLock() {
+    wakeLockWanted = true;
+    requestWakeLock();
   }
 
   function buildBoard() {
     const frag = document.createDocumentFragment();
 
-    const corner = document.createElement('div');
-    corner.className = 'corner';
-    corner.setAttribute('aria-hidden', 'true');
-    frag.appendChild(corner);
-
-    for (let c = 0; c < COLS; c += 1) {
-      const label = document.createElement('div');
-      label.className = 'axis-label axis-col';
-      label.textContent = COL_LABELS[c];
-      label.setAttribute('aria-hidden', 'true');
-      frag.appendChild(label);
-    }
-
+    // Rows 9 (top) down to 1 (bottom), columns A..K (left to right)
     for (let r = 0; r < ROWS; r += 1) {
       const rowNum = ROWS - r;
-      const rowLabel = document.createElement('div');
-      rowLabel.className = 'axis-label axis-row';
-      rowLabel.textContent = String(rowNum);
-      rowLabel.setAttribute('aria-hidden', 'true');
-      frag.appendChild(rowLabel);
-
       for (let c = 0; c < COLS; c += 1) {
         const index = r * COLS + c;
         const coord = `${COL_LABELS[c]}${rowNum}`;
@@ -339,8 +308,9 @@
         btn.className = 'cell';
         btn.dataset.index = String(index);
         btn.dataset.coord = coord;
+        btn.textContent = coord;
         cellButtons[index] = btn;
-        syncCellElement(index);
+        applyCellDOM(index);
         frag.appendChild(btn);
       }
     }
@@ -351,23 +321,20 @@
 
   function resetBoard() {
     stopTimer();
-    if (saveTimeoutId !== null) {
-      clearTimeout(saveTimeoutId);
-      saveTimeoutId = null;
+    if (saveTimerId !== null) {
+      clearTimeout(saveTimerId);
+      saveTimerId = null;
     }
-    const prevLast = lastChangedIndex;
+    saveDirty = false;
     lastChangedIndex = null;
     for (let i = 0; i < TOTAL_CELLS; i += 1) {
-      const changed = gridState[i] !== 0 || lockedState[i] || i === prevLast;
       gridState[i] = 0;
       lockedState[i] = false;
-      if (changed) {
-        syncCellElement(i);
-      }
+      applyCellDOM(i);
     }
     try {
-      localStorage.removeItem(STORAGE_KEY_V2);
-      localStorage.removeItem(STORAGE_KEY_V1);
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
     } catch {
       // Ignore storage errors
     }
@@ -375,23 +342,21 @@
     vibrate([15, 30, 15]);
   }
 
-  function handleCellActivate(btn) {
-    ensureWakeLock();
+  function activateCell(btn) {
+    enableWakeLock();
 
     const index = Number(btn.dataset.index);
     if (lockedState[index]) {
-      triggerLockedFeedback(btn);
+      triggerShake(btn);
+      triggerUnlockPulse();
+      vibrate([10, 40, 10]);
       return;
     }
 
-    const prevLast = lastChangedIndex;
     gridState[index] = (gridState[index] + 1) % 3;
-    lastChangedIndex = index;
-
-    if (prevLast !== null && prevLast !== index) {
-      syncCellElement(prevLast);
-    }
-    syncCellElement(index);
+    setLastChanged(index);
+    applyCellDOM(index);
+    scheduleSave();
 
     if (hasUnlockedMarks()) {
       startOrResetTimer();
@@ -400,40 +365,32 @@
       updateControls();
     }
 
-    scheduleSave();
     vibrate(12);
   }
 
-  // Instant response on touch/mouse press (eliminates click latency on older Android phones)
-  let lastPointerDownAt = -1000;
+  // Immediate pointerdown activation for snappy tap feel on older touch devices
   boardEl.addEventListener('pointerdown', (event) => {
-    if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) {
+    if (event.button !== 0 && event.pointerType === 'mouse') {
       return;
     }
     const btn = event.target.closest('.cell');
     if (!btn || !boardEl.contains(btn)) {
       return;
     }
-    lastPointerDownAt = performance.now();
-    handleCellActivate(btn);
+    ignoreNextClickUntil = Date.now() + 450;
+    activateCell(btn);
   });
 
-  // Support keyboard activation (Enter/Space) and programmatic .click() without double-firing
+  // Keyboard & synthetic click support (ignores the trailing click right after pointerdown)
   boardEl.addEventListener('click', (event) => {
-    if (event.detail > 0 && performance.now() - lastPointerDownAt < 600) {
+    if (Date.now() < ignoreNextClickUntil && event.detail !== 0) {
       return;
     }
     const btn = event.target.closest('.cell');
     if (!btn || !boardEl.contains(btn)) {
       return;
     }
-    handleCellActivate(btn);
-  });
-
-  boardEl.addEventListener('animationend', (event) => {
-    if (event.animationName === 'cell-shake') {
-      event.target.classList.remove('shake');
-    }
+    activateCell(btn);
   });
 
   // Lock / Unlock toggle button
@@ -441,12 +398,13 @@
     if (lockBtn.disabled) {
       return;
     }
-    ensureWakeLock();
+    enableWakeLock();
     if (lockBtn.dataset.mode === 'lock') {
-      lockAllNonDefault(true);
+      lockAllNonDefault();
     } else {
       unlockAllCells();
     }
+    vibrate(15);
   });
 
   // Reset button opens native confirmation dialog
@@ -462,6 +420,7 @@
     }
   });
 
+  // Close dialog when clicking on the backdrop outside the modal card
   resetDialog.addEventListener('click', (event) => {
     if (event.target === resetDialog) {
       resetDialog.close('cancel');
@@ -474,28 +433,23 @@
     }
   });
 
-  // Flush any pending deferred save before page closes or hides
-  window.addEventListener('pagehide', () => {
-    if (saveTimeoutId !== null) {
-      flushSave();
-    }
-  });
+  // Flush deferred saves & handle tab visibility changes
+  window.addEventListener('pagehide', flushSave);
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
-      if (saveTimeoutId !== null) {
-        flushSave();
-      }
+      flushSave();
       return;
-    }
-    if (timerDeadline !== null && Date.now() >= timerDeadline) {
-      lockAllNonDefault(false);
     }
     if (wakeLockWanted) {
       requestWakeLock();
     }
+    if (timerDeadline !== null && Date.now() >= timerDeadline) {
+      lockAllNonDefault();
+    }
   });
 
+  // Register offline Service Worker on HTTPS or localhost
   if (
     'serviceWorker' in navigator &&
     (window.location.protocol === 'https:' ||

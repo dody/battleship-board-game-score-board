@@ -27,16 +27,15 @@ Players continue placing physical boats on their plastic boards, while each play
 
 ## 3. Grid Specification & Responsive Sizing
 
-- **Dimensions**: 9 rows × 11 columns (99 playable cells).
-- **Coordinate Labels**:
-  - Horizontal (top): `A` through `K` (11 columns).
-  - Vertical (left): `9` (top) down to `1` (bottom) — matching the physical board (`1` at bottom to `9` at top).
-  - Labels remain bold, crisp, and high-contrast without shrinking to unreadable sizes.
+- **Dimensions**: 9 rows × 11 columns (99 playable cells), with **no separate header row or header column** so 100% of the grid area goes to playable buttons.
+- **In-Cell Coordinate Labels**:
+  - Columns `A`–`K` (left to right) and rows `9` (top) down to `1` (bottom) — matching the physical board (`1` at bottom to `9` at top) — printed directly inside each square button (`A9`..`K9` at top down to `A1`..`K1` at bottom).
+  - Bold, centered typography sized proportionally to the cell with high-contrast text colors tuned for readability across all 3 tile colors (white on Blue, dark navy on White, white on Red).
 - **Strictly Square Cells**:
   - Every cell must maintain a `1:1` square aspect ratio (`|width - height| <= 1px`) across all phone and tablet resolutions and aspect ratios.
 - **Maximized Cell Size (Flush Edge-to-Edge Board)**:
   - **Outer margins**: Minimal `2px` top/bottom in landscape (keeping horizontal `env(safe-area-inset-left/right)` for notches/Dynamic Island while omitting the `21px` iPhone bottom home-indicator inset in landscape so the grid fills the full height).
-  - **Board frame**: Flush royal-blue board with **no outer border** and minimal (`2px`) inner padding; tighter inter-cell gaps (`~0.08 × cell`) so phone landscape tap targets are as large as possible without clipping or scrolling.
+  - **Board frame**: Flush royal-blue board with **no outer border** and minimal (`2px`) inner padding; tight inter-cell gaps (`~0.06 × cell`) so phone landscape tap targets are as large as possible without clipping or scrolling.
   - **Zero layout shift**: Controls use fixed dimensions (`78×68px` in landscape, `132×44px` in portrait) so toggling **Lock / Unlock** never shifts the board.
   - **Zero overflow**: Entire grid + controls must fit within `100dvw × 100dvh` with no horizontal or vertical scrollbars on any device.
 - **Orientation Support**:
@@ -51,12 +50,12 @@ Each of the 99 cells has 3 states cycled on tap (when unlocked):
 
 | State | Value | Color | Meaning | Visual Style |
 | --- | --- | --- | --- | --- |
-| Default | `0` | **Blue** | Empty / untried | Recessed ocean-blue square tile with central peg-hole dimple |
-| Miss | `1` | **White** | Miss | Bright white square tile with sculpted white peg cap |
-| Hit | `2` | **Red** | Hit | Vivid crimson/signal red square tile with glossy red peg cap |
+| Default | `0` | **Blue** | Empty / untried | Tactile ocean-blue beveled square tile with crisp white coordinate text |
+| Miss | `1` | **White** | Miss | Bright white beveled square tile with high-contrast dark navy coordinate text |
+| Hit | `2` | **Red** | Hit | Rich signal crimson beveled square tile with crisp white coordinate text |
 
 - **Cycle Order**: `Blue (0)` → `White (1)` → `Red (2)` → `Blue (0)`.
-- **Button Aesthetics**: Keep the tactile board-game square peg button design inspired by the physical blue plastic game board.
+- **Button Aesthetics**: Prioritize maximum button size and legibility across all 3 colors while keeping fast zero-blur tactile beveled tile depth.
 
 ---
 
@@ -129,7 +128,7 @@ Placed in the controls rail alongside **Reset**:
 
 ## 9. Acceptance Criteria
 
-1. **Square cells & max size**: All 99 cells have `|width - height| <= 1px`, zero overflow/clipping, and phone landscape cell size increases noticeably compared to the bordered layout (flush edge-to-edge board).
+1. **Square cells & max size**: All 99 cells have `|width - height| <= 1px`, display in-cell coordinates `A9`–`K1` cleanly readable on all 3 colors, have zero overflow/clipping, and maximize phone landscape cell size (~`38`–`40px+`) by dropping header tracks, outer margins, and decorative borders.
 2. **State cycling**: Tapping an unlocked cell cycles Blue → White → Red → Blue with accurate `aria-label` updates.
 3. **10s auto-lock**: Tapping a blue cell starts a 10s countdown on the Lock button; tapping another unlocked cell resets the countdown to 10s without unlocking previously locked cells; after 10s, all white/red cells lock and all blue cells remain unlocked.
 4. **Manual Lock / Unlock**: Tapping Lock during countdown locks non-blue cells immediately; tapping Unlock when locked unlocks all cells and starts a fresh 10s countdown.
