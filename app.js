@@ -8,7 +8,7 @@
   const STATE_LABELS = ['Empty', 'Miss', 'Hit'];
   const STORAGE_KEY = 'boats-grid-v2';
   const LEGACY_STORAGE_KEY = 'boats-grid-v1';
-  const LOCK_DURATION_MS = 10_000;
+  const LOCK_DURATION_MS = 10000;
 
   const boardEl = document.getElementById('board');
   const lockBtn = document.getElementById('lock-btn');
@@ -16,7 +16,6 @@
   const lockTimerEl = document.getElementById('lock-timer');
   const timerBarEl = lockBtn.querySelector('.timer-bar');
   const resetBtn = document.getElementById('reset-btn');
-  const resetDialog = document.getElementById('reset-dialog');
 
   const initial = loadState();
   const gridState = initial.grid;
@@ -33,6 +32,7 @@
   let ignoreNextClickUntil = 0;
   let wakeLock = null;
   let wakeLockWanted = false;
+  let pulseTimeoutId = null;
 
   function loadState() {
     try {
@@ -63,7 +63,7 @@
           lastChanged: null,
         };
       }
-    } catch {
+    } catch (_err) {
       // Ignore storage errors (e.g., restricted private mode)
     }
     return {
@@ -86,7 +86,7 @@
         STORAGE_KEY,
         JSON.stringify({ g: gridState.join(''), l: lastChangedIndex })
       );
-    } catch {
+    } catch (_err) {
       // Ignore storage errors
     }
   }
@@ -145,25 +145,31 @@
     ) {
       try {
         navigator.vibrate(pattern);
-      } catch {
+      } catch (_err) {
         // Ignore unsupported vibration calls
       }
     }
   }
 
   function triggerShake(el) {
-    el.classList.remove('shake');
-    void el.offsetWidth;
     el.classList.add('shake');
+    setTimeout(() => {
+      el.classList.remove('shake');
+    }, 240);
   }
 
   function triggerUnlockPulse() {
     if (lockBtn.disabled || lockBtn.dataset.mode !== 'unlock') {
       return;
     }
-    lockBtn.classList.remove('pulse-hint');
-    void lockBtn.offsetWidth;
     lockBtn.classList.add('pulse-hint');
+    if (pulseTimeoutId !== null) {
+      clearTimeout(pulseTimeoutId);
+    }
+    pulseTimeoutId = setTimeout(() => {
+      pulseTimeoutId = null;
+      lockBtn.classList.remove('pulse-hint');
+    }, 400);
   }
 
   function stopTimer() {
@@ -176,7 +182,7 @@
       clearTimeout(timerTimeoutId);
       timerTimeoutId = null;
     }
-    timerBarEl.classList.remove('running');
+    timerBarEl.style.width = '0%';
     lockTimerEl.hidden = true;
   }
 
@@ -189,6 +195,8 @@
       lockAllNonDefault();
       return;
     }
+    const pct = Math.max(0, Math.min(100, (remainingMs / LOCK_DURATION_MS) * 100));
+    timerBarEl.style.width = `${pct.toFixed(1)}%`;
     const secs = Math.max(1, Math.ceil(remainingMs / 1000));
     const text = `${secs}s`;
     if (lockTimerEl.textContent !== text) {
@@ -242,13 +250,10 @@
   function startOrResetTimer() {
     stopTimer();
     timerDeadline = Date.now() + LOCK_DURATION_MS;
+    timerBarEl.style.width = '100%';
     updateControls();
 
-    // Restart pure-CSS GPU transform bar animation
-    void timerBarEl.offsetWidth;
-    timerBarEl.classList.add('running');
-
-    // Low-frequency text tick + hard expiry timeout
+    // Low-frequency width + text tick (avoids 60fps GPU transform layer animation)
     timerIntervalId = setInterval(updateCountdownText, 250);
     timerTimeoutId = setTimeout(() => {
       if (timerDeadline !== null && Date.now() >= timerDeadline) {
@@ -284,7 +289,7 @@
       wakeLock.addEventListener('release', () => {
         wakeLock = null;
       });
-    } catch {
+    } catch (_err) {
       // Wake Lock may be denied on low battery or unsupported environments
     }
   }
@@ -335,7 +340,7 @@
     try {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(LEGACY_STORAGE_KEY);
-    } catch {
+    } catch (_err) {
       // Ignore storage errors
     }
     updateControls();
@@ -407,29 +412,19 @@
     vibrate(15);
   });
 
-  // Reset button opens native confirmation dialog
+  // Reset button opens native browser/OS confirmation dialog (avoids WebRender overlay/re-paint bugs on older Android GPUs)
   resetBtn.addEventListener('click', () => {
     if (resetBtn.disabled) {
       return;
     }
-    if (typeof resetDialog.showModal === 'function') {
-      resetDialog.returnValue = '';
-      resetDialog.showModal();
-    } else if (window.confirm('Reset board? Clear all hits and misses to start a new game.')) {
+    if (window.confirm('Reset board?\n\nClear all hits and misses to start a new game.')) {
       resetBoard();
-    }
-  });
-
-  // Close dialog when clicking on the backdrop outside the modal card
-  resetDialog.addEventListener('click', (event) => {
-    if (event.target === resetDialog) {
-      resetDialog.close('cancel');
-    }
-  });
-
-  resetDialog.addEventListener('close', () => {
-    if (resetDialog.returnValue === 'confirm') {
-      resetBoard();
+    } else if (timerDeadline !== null) {
+      if (Date.now() >= timerDeadline) {
+        lockAllNonDefault();
+      } else {
+        updateCountdownText();
+      }
     }
   });
 
